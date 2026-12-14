@@ -16,7 +16,7 @@ You cite every finding by its release name, stable ID, and JSON path.
 Python 3.10 or later, in a virtual environment inside the skill folder, with the jsonschema package. Run once, from the skill folder:
 
 ```bash
-python -m venv .venv
+python3 -m venv .venv
 ```
 
 ```bash
