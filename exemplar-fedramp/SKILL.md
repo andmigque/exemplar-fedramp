@@ -38,7 +38,7 @@ Activate `.venv` before every session. Exit 6 means jsonschema is missing: run t
 ### 2.1 Search
 
 ```bash
-python scripts/fedramp_cli.py search "AI" "Artificial Intelligence" "20x"
+python3 scripts/fedramp_cli.py search "AI" "Artificial Intelligence" "20x"
 ```
 
 One search covers the rules and the Marketplace and prints one JSON object with a `rules` section and a `marketplace` section. A result matches when any term appears in it, and results that hold more terms come first. The first search installs the newest release and the Marketplace data.
@@ -48,11 +48,11 @@ Terms are plain text. Case, punctuation, and spacing are ignored, each term matc
 ### 2.2 Update
 
 ```bash
-python scripts/fedramp_cli.py update
+python3 scripts/fedramp_cli.py update
 ```
 
 ```bash
-python scripts/fedramp_cli.py update --release 2026.11.02.01
+python3 scripts/fedramp_cli.py update --release 2026.11.02.01
 ```
 
 `update` installs the newest rules release, or the named one, and the current Marketplace data. It validates the downloaded rules before it replaces anything, and a failed update leaves the previous installation in place.
@@ -60,7 +60,7 @@ python scripts/fedramp_cli.py update --release 2026.11.02.01
 ### 2.3 Show
 
 ```bash
-python scripts/fedramp_cli.py show rules
+python3 scripts/fedramp_cli.py show rules
 ```
 
 `show rules` prints the complete installed rules document as JSON. `show marketplace` prints the installed Marketplace product file.
