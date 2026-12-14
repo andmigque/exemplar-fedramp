@@ -2,7 +2,7 @@
 
 This is an exemplar python repository: [exemplar-python](https://github.com/andmigque/exemplar-python).
 
-A skill to assist engineers in finding the exact wording of FedRAMP requirements and the published status of FedRAMP cloud service offerings.
+This skill assists engineers in finding the exact wording of FedRAMP requirements and the published status of FedRAMP cloud service offerings.
 
 The code in this skill abstracts installing, validating, and searching the FedRAMP Consolidated Rules and the FedRAMP Marketplace down to a single python command:
 
