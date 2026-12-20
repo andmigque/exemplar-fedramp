@@ -11,13 +11,13 @@
 | 6 | `failed` | jsonschema is not installed; run SKILL.md section 1.1 |
 | 7 | `invalid` | The rules fail their schema; nothing quoted |
 
-Every status except `ok` carries `error`, which also goes to standard error. `show` prints the document itself on exit 0 and a JSON report on every other exit.
+For exits 4 through 7, the CLI returns JSON with an `error` field and writes the message to standard error. On exit 0, `show` prints the requested document. On an empty installation, `show` exits with status 5 and leaves the directory unchanged.
 
 ## 2. Fields
 
 ### 2.1 Installation
 
-`release` is the installed rules release: `name` (such as `CR26.v33`), `baseline` (empty for historical releases), `version`, `last_updated`, `source_url`, and `files`, the formatted JSON files installed under `config/fedramp/rules`.
+`release` is the installed rules release: `name` (such as `CR26.v33`), `baseline` (empty for historical releases), `version`, `last_updated`, `source_url`, and `files`, the formatted JSON files installed under `data/fedramp/rules`.
 
 `snapshot` is the installed Marketplace data: `source_url`, `commit` (the GitHub commit the ZIP was built from), `products_exported`, `changelog_exported`, and `files`.
 
@@ -34,7 +34,7 @@ Groups that hold more terms come first.
 
 ### 2.3 Marketplace
 
-`marketplace.count` is the number of matching offerings. Each match holds `entry_index` (position in the product file), `package_id`, `provider_name`, `service_name`, `certification_type`, `business_categories`, `certification_status`, `status_date`, `certification_path`, `certification_class`, `certified_services`, `status_changes` (oldest first), `terms`, and `fields`, the searched fields the terms hit. [data.md](data.md) gives the source of each field.
+`marketplace.count` is the number of matching offerings. Each match holds `entry_index` (position in the product file), `package_id`, `provider_name`, `service_name`, `certification_type`, `business_categories`, `certification_status`, `status_date`, `certification_path`, `certification_class`, `certified_services`, `status_changes` (oldest first), `terms`, and `fields`, the searched fields the terms hit. [fields.md](../data/fields.md) gives the source of each field.
 
 Offerings that hold more terms come first.
 
@@ -194,6 +194,6 @@ A failed download names the URL and the reason, such as `"error": "Cannot downlo
 ```json
 {
   "status": "failed",
-  "error": "jsonschema is missing (No module named 'jsonschema'). From the skill folder, run: python -m venv .venv && source .venv/bin/activate && pip install jsonschema"
+  "error": "Cannot load jsonschema (No module named 'jsonschema'). Run python -m pip install jsonschema in the skill's virtual environment."
 }
 ```

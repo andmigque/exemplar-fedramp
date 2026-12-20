@@ -1,19 +1,36 @@
+<p align="center">
+  <img src="exemplar-banner.jpg" alt="Exemplar Python" width="480">
+</p>
+
 # Exemplar FedRAMP
 
-This is an exemplar python repository: [exemplar-python](https://github.com/andmigque/exemplar-python).
+Search the FedRAMP Consolidated Rules and the FedRAMP Marketplace in one command. Each result identifies the installed rules release and the Marketplace snapshot. Use the [skill instructions](exemplar-fedramp/SKILL.md) to check applicability and cite findings.
 
-This skill assists engineers in finding the exact wording of FedRAMP requirements and the published status of FedRAMP cloud service offerings.
+## 1. Quick start
 
-The code in this skill abstracts installing, validating, and searching the FedRAMP Consolidated Rules and the FedRAMP Marketplace down to a single python command:
+From the repository root, enter the skill folder.
 
 ```bash
+cd exemplar-fedramp
+```
+
+Follow [§1.1 of the skill](exemplar-fedramp/SKILL.md#11-python) to create and activate the virtual environment and install `jsonschema`. If you have an older installation, read [§2](#2-upgrading) first.
+
+```bash
+python -m unittest
 python scripts/fedramp_cli.py search "AI" "Artificial Intelligence" "20x"
 ```
 
-## Skill
+The first search downloads and validates the latest release. Later searches use local data. For a specific release, run `python scripts/fedramp_cli.py update --release NAME` before searching. See the [output guide](exemplar-fedramp/outputs/results.md) for exit codes and sample results.
 
-Use the [exemplar-fedramp](exemplar-fedramp/SKILL.md) skill to install, search, and cite FedRAMP rules and Marketplace offerings.
+## 2. Upgrading
 
-## License
+To keep a previously downloaded release, follow [§1.2 of the skill](exemplar-fedramp/SKILL.md#12-existing-installations) before running the CLI.
+
+## 3. Project standard
+
+[Exemplar Python specification](https://github.com/andmigque/exemplar-python/blob/main/SPEC.md)
+
+## 4. License
 
 [GPL-3.0](LICENSE)

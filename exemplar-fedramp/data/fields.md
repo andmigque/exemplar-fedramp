@@ -6,11 +6,11 @@
 
 | Installed file | From | Defined by |
 |---|---|---|
-| `config/fedramp/rules/fedramp-consolidated-rules.json` | Release ZIP | FedRAMP/rules README |
-| `config/fedramp/rules/fedramp-consolidated-rules.schema.json` | Release ZIP | FedRAMP/rules README |
-| `config/fedramp/rules/fedramp-definitions.json` | Release ZIP, CR releases | FedRAMP/rules tools/AGENTS-TOOLS.md |
-| `config/fedramp/rules/20x/`, `rev5/` | Release ZIP, CR releases: one provider profile per certification type and class | FedRAMP/rules tools/AGENTS-TOOLS.md |
-| `config/fedramp/rules/release.json` | Written by update | This skill |
+| `data/fedramp/rules/fedramp-consolidated-rules.json` | Release ZIP | FedRAMP/rules README |
+| `data/fedramp/rules/fedramp-consolidated-rules.schema.json` | Release ZIP | FedRAMP/rules README |
+| `data/fedramp/rules/fedramp-definitions.json` | Release ZIP, CR releases | FedRAMP/rules tools/AGENTS-TOOLS.md |
+| `data/fedramp/rules/20x/`, `rev5/` | Release ZIP, CR releases: one provider profile per certification type and class | FedRAMP/rules tools/AGENTS-TOOLS.md |
+| `data/fedramp/rules/release.json` | Written by update | This skill |
 
 Release ZIP: `https://github.com/FedRAMP/rules/releases/download/NAME/fedramp-consolidated-rules-NAME.zip`. The newest release name comes from `info.meta.baseline`, `.v`, and `info.version` in the rules file at the moving `2026` tag.
 
@@ -34,9 +34,9 @@ A match's `stable_id` is the deepest key in its path shaped like these IDs. Matc
 
 | Installed file | Data dictionary entity | Schema |
 |---|---|---|
-| `config/fedramp/marketplace/fedramp-frc-cso-pkg.json` | Product (Cloud Service Offering) | FRC-CSO-PKG, `fedramp-certification-package-overview-schema-2026-06-24.json` |
-| `config/fedramp/marketplace/fedramp-status-changelog.json` | CertProcessChangeLog | — |
-| `config/fedramp/marketplace/snapshot.json` | Written by update | This skill |
+| `data/fedramp/marketplace/fedramp-frc-cso-pkg.json` | Product (Cloud Service Offering) | FRC-CSO-PKG, `fedramp-certification-package-overview-schema-2026-06-24.json` |
+| `data/fedramp/marketplace/fedramp-status-changelog.json` | CertProcessChangeLog | — |
+| `data/fedramp/marketplace/snapshot.json` | Written by update | This skill |
 
 Snapshot ZIP: `https://codeload.github.com/FedRAMP/marketplace-fedramp-gov-data/zip/refs/heads/main`. The README of that repository gives the update schedule: the status change log daily, the product file as needed.
 

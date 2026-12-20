@@ -16,4 +16,10 @@ Any commit with a finding will be immediately remediated.
 
 ## Reporting a Vulnerability
 
-This repository does not currently accept collaborator vulnerability reporting.
+This repository does not currently accept vulnerability reports from collaborators.
+Keep details out of public issues and pull requests.
+
+Repository maintainers with admin access can record a finding in a
+[draft repository security advisory](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/fix-reported-vulnerabilities/create-repository-advisory).
+Include the affected commit, the component, and the observed impact.
+Record the fix and its verification in the advisory.
