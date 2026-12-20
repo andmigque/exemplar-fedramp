@@ -1,4 +1,6 @@
 generated/
+/exemplar-fedramp/data/fedramp/
+/exemplar-fedramp/data/.fedramp-*
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

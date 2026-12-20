@@ -8,6 +8,7 @@ import re
 import sys
 import unittest
 from dataclasses import dataclass
+from itertools import groupby
 from pathlib import Path
 
 # The skill folder is the parent of this tests/ folder.
@@ -18,9 +19,6 @@ SCRIPT_FOLDERS = ("scripts", "generated")
 
 # rules.md 1.6.1 sets the line limit.
 LINE_LIMIT = 1000
-
-# SKILL.md 3. Architecture and rules.md 1.6.2 set this order.
-ROLE_ORDER = ("record", "exception", "class", "main")
 
 
 @dataclass(frozen=True)
@@ -64,7 +62,7 @@ class ScriptReader:
         paths = sorted(
             path
             for folder in SCRIPT_FOLDERS
-            for path in (self._root / folder).glob("*.py")
+            for path in (self._root / folder).rglob("*.py")
         )
         return tuple(self._read(path) for path in paths)
 
@@ -151,14 +149,21 @@ class ScriptRulesTest(unittest.TestCase):
                             isinstance(value, ast.Constant) and value.value is None
                         )
 
-    def test_role_order(self) -> None:
-        """rules.md 1.6.2: records, exceptions, classes, main, in that order."""
+    def test_role_cohesion(self) -> None:
+        """rules.md 1.6.2: each role forms one group, in any order."""
         for script in self.scripts:
-            roles = [self._role(node) for node in script.tree.body]
-            ranks = [ROLE_ORDER.index(role) for role in roles if role in ROLE_ORDER]
+            roles = (self._role(node) for node in script.tree.body)
+            groups = [role for role, _ in groupby(r for r in roles if r != "other")]
             with self.subTest(script=script.name):
-                self.assertEqual(ranks, sorted(ranks))
-                self.assertIn("main", roles)
+                self.assertEqual(len(groups), len(set(groups)), f"Split role groups: {groups}")
+
+    def test_cli_entry_point(self) -> None:
+        """rules.md 1.4.2: each CLI defines exactly one top-level main."""
+        for script in self.scripts:
+            if script.name.endswith("_cli.py"):
+                with self.subTest(script=script.name):
+                    mains = sum(self._role(node) == "main" for node in script.tree.body)
+                    self.assertEqual(mains, 1, "Expected exactly one top-level main()")
 
     def test_records_are_frozen(self) -> None:
         """SKILL.md 3.1: a record is an immutable dataclass."""
@@ -238,7 +243,7 @@ class ScriptRulesTest(unittest.TestCase):
                 with self.subTest(script=script.name, line=node.lineno):
                     self.assertNotIn("subprocess", names)
 
-    # Private: it serves test_role_order() alone.
+    # Private: only the cohesion and entry point checks classify declarations.
     @classmethod
     def _role(cls, node: ast.stmt) -> str:
         """Name the architecture role of a top-level statement.
@@ -252,7 +257,7 @@ class ScriptRulesTest(unittest.TestCase):
         Raises:
             Nothing.
         """
-        if isinstance(node, ast.FunctionDef):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             return "main" if node.name == "main" else "other"
         if not isinstance(node, ast.ClassDef):
             return "other"

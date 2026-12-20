@@ -4,7 +4,7 @@
 
 ### 1.1 Release
 
-#### 1.1.1 Install the release the user names; install the newest release when the user names none.
+#### 1.1.1 On update, install the requested release or the newest release if the user gives no name.
 
 #### 1.1.2 Keep every formatted JSON file of the release and discard every minified copy.
 
@@ -20,9 +20,9 @@
 
 ### 2.1 Read-only
 
-#### 2.1.1 Search and show read the installed files and write nothing.
+#### 2.1.1 Show and searches of installed data are read-only.
 
-#### 2.1.2 Only update, or the first search on an empty install, writes, and only under `config/fedramp` and `generated/fedramp`.
+#### 2.1.2 Only update and the first search on an empty installation may write data. Store downloads in `generated/fedramp/`. Prepare the replacement beside `data/fedramp/` and publish both datasets together.
 
 ### 2.2 Validation
 
@@ -50,7 +50,7 @@
 
 #### 3.2.1 Cite the package ID, certification status, status date, certification type, path, and class of every offering.
 
-#### 3.2.2 Report `No published status` as published; leave the status unstated rather than inferring one.
+#### 3.2.2 When the change log contains no entry, report `No published status`. Do not infer a status.
 
 ## 4. Completion
 
@@ -62,6 +62,6 @@
 
 #### 4.2.1 On exit 4, give the user the release name FedRAMP has not published and the releases page.
 
-#### 4.2.2 On exit 5, give the user the error; the previous installation stays in place.
+#### 4.2.2 On exit 5, report the error. Preserve the previous installation if an update fails.
 
 #### 4.2.3 On exit 6, run SKILL.md section 1.1 and run the command again.
