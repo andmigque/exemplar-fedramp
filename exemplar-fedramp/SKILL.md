@@ -1,7 +1,6 @@
 ---
 name: exemplar-fedramp
 description: Use this skill anytime you are asked to install, search, or cite FedRAMP rules, definitions, Key Security Indicators, or FedRAMP Marketplace cloud service offerings and their certification status.
-compatibility: Python 3.10 or later with jsonschema. Installation and updates require network access to GitHub and a writable skill directory.
 ---
 
 # Exemplar FedRAMP Skill
@@ -13,6 +12,8 @@ For each rule finding, cite its release name, stable ID, and JSON path. For each
 Run commands from the directory containing this file. For a named release or current data, [update](#22-update) before you [search](#21-search). For an existing installation, [show](#23-show) reads a document without updating it.
 
 ## 1. Requirements
+
+Installation and updates require network access to GitHub and a writable skill directory. Once the data is installed, search and show can run offline.
 
 ### 1.1 Python
 
