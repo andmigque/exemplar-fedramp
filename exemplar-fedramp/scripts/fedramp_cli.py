@@ -14,13 +14,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from dataclasses import asdict
 
 from classes import (
-    DOCUMENTS, RULES_DIR, RULES_FILE, SCHEMA_FILE,
+    CHANGELOG_FILE, DATA_DIR, DOCUMENTS, MARKETPLACE_DIR, RULES_DIR, RULES_FILE, SCHEMA_FILE,
     Installation, InstalledData, MarketplaceInstaller, MarketplaceSearch,
-    RulesInstaller, RulesSearch, SchemaValidator,
+    RulesInstaller, RulesSearch, SchemaValidator, TermMatcher,
 )
 from exceptions import (
     ArchiveError, DownloadError, InstallationError, MissingDependencyError,
@@ -43,7 +44,8 @@ class CommandLine:
     def parse(argv: list[str]) -> CommandRecord:
         """Return the command line as typed values.
 
-        Search terms may be separated by spaces, commas, or both.
+        Search terms may be separated by spaces, commas, or both. Ignore
+        terms with no words after normalization.
 
         Args:
             argv: The arguments after the program name.
@@ -87,10 +89,10 @@ class CommandLine:
             part.strip()
             for term in getattr(arguments, "terms", [])
             for part in term.split(",")
-            if part.strip()
+            if TermMatcher.normalize(part).strip()
         ))
         if arguments.action == "search" and not terms:
-            parser.error("search needs at least one term")
+            parser.error("search needs at least one term containing a letter or number")
         return CommandRecord(
             action=arguments.action,
             terms=terms,
@@ -106,6 +108,9 @@ def main() -> int:
     Marketplace data. Every run validates the rules against their schema.
     search and update print one JSON report; show prints the document.
     A failure prints a JSON report and also writes its reason to standard error.
+
+    Args:
+        None.
 
     Returns:
         0 on success, 4 for an unknown release, 5 for a download, archive,
@@ -129,18 +134,32 @@ def main() -> int:
             validator.validate(rules_root / RULES_FILE, rules_root / SCHEMA_FILE)
             commit, marketplace_root = MarketplaceInstaller.stage()
             Installation.replace(name, rules_root, commit, marketplace_root)
+        # Publication renames the complete directory. Pin every input before searching.
+        installed = DATA_DIR.stat()
         release = InstalledData.release()
         snapshot = InstalledData.snapshot()
         report.update(release=asdict(release), snapshot=asdict(snapshot))
-        validator.validate(RULES_DIR / RULES_FILE, RULES_DIR / SCHEMA_FILE)
+        rules_text = validator.validate(RULES_DIR / RULES_FILE, RULES_DIR / SCHEMA_FILE)
+        exports = {}
+        if command.action == "search" or command.document == "marketplace":
+            exports["products"] = validator.marketplace(DOCUMENTS["marketplace"])
+        if command.action == "search":
+            exports["changes"] = validator.marketplace(MARKETPLACE_DIR / CHANGELOG_FILE)
+        current = DATA_DIR.stat()
+        if not os.path.samestat(installed, current) or installed.st_ctime_ns != current.st_ctime_ns:
+            report = {"command": command.action}
+            raise InstallationError("The installation changed while reading. Retry the command.")
         if command.action == "show":
-            # Printed here and returned early: show's output is the document itself, not a report.
-            print(DOCUMENTS[command.document].read_text(encoding="utf-8"), end="")
+            document = exports["products"].text if command.document == "marketplace" else rules_text
+            print(document, end="")
             return EXIT_OK
         if command.action == "search":
+            rules = RulesSearch.search(command.terms, rules_text)
+            marketplace = MarketplaceSearch.search(
+                command.terms, exports["products"], exports["changes"]
+            )
             report.update(terms=list(command.terms))
-            report.update(rules=asdict(RulesSearch.search(command.terms)))
-            report.update(marketplace=asdict(MarketplaceSearch.search(command.terms)))
+            report.update(rules=asdict(rules), marketplace=asdict(marketplace))
     except MissingDependencyError as error:
         report = {"status": "failed", "error": str(error)}
         exit_status = EXIT_MISSING_DEPENDENCY

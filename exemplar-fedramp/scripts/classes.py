@@ -18,12 +18,13 @@ from exceptions import (
     SchemaError, UnknownReleaseError,
 )
 from records import (
-    OccurrenceRecord, OfferingRecord, ReleaseRecord, RuleMatchRecord,
-    SectionRecord, SnapshotRecord, StatusChangeRecord,
+    JsonDocumentRecord, MarketplaceExportRecord, OccurrenceRecord, OfferingRecord,
+    ReleaseRecord, RuleMatchRecord, SectionRecord, SnapshotRecord, StatusChangeRecord,
 )
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = SKILL_ROOT / "data" / "fedramp"
+BACKUP_DIR = DATA_DIR.with_name(".fedramp-previous")
 RULES_DIR = DATA_DIR / "rules"
 MARKETPLACE_DIR = DATA_DIR / "marketplace"
 GENERATED_RULES_DIR = SKILL_ROOT / "generated" / "fedramp" / "rules"
@@ -33,6 +34,7 @@ RULES_FILE = "fedramp-consolidated-rules.json"
 SCHEMA_FILE = "fedramp-consolidated-rules.schema.json"
 PRODUCTS_FILE = "fedramp-frc-cso-pkg.json"
 CHANGELOG_FILE = "fedramp-status-changelog.json"
+COLLECTIONS = {PRODUCTS_FILE: "frc-cso-pkg", CHANGELOG_FILE: "certprocessstatuschangelog"}
 RELEASE_RECORD_FILE = "release.json"
 SNAPSHOT_RECORD_FILE = "snapshot.json"
 MINIFIED_SUFFIX = ".min.json"
@@ -226,9 +228,8 @@ class Installation:
         Raises:
             InstallationError: If staging or publishing the pair fails.
         """
-        backup = DATA_DIR.with_name(".fedramp-previous")
-        if backup.exists():
-            raise InstallationError(f"Recover the previous installation at {backup} before updating")
+        if BACKUP_DIR.exists():
+            raise InstallationError(f"Recover the installation at {BACKUP_DIR} before updating")
         try:
             DATA_DIR.parent.mkdir(parents=True, exist_ok=True)
             with TemporaryDirectory(dir=DATA_DIR.parent, prefix=".fedramp-") as temp:
@@ -236,16 +237,16 @@ class Installation:
                 RulesInstaller.install(name, rules, staged / RULES_DIR.name)
                 MarketplaceInstaller.install(commit, marketplace, staged / MARKETPLACE_DIR.name)
                 if DATA_DIR.exists():
-                    DATA_DIR.rename(backup)
+                    DATA_DIR.rename(BACKUP_DIR)
                 try:
                     staged.rename(DATA_DIR)
                 except OSError:
-                    if backup.exists():
-                        backup.rename(DATA_DIR)
+                    if BACKUP_DIR.exists():
+                        BACKUP_DIR.rename(DATA_DIR)
                     raise
         except OSError as error:
             raise InstallationError(f"Cannot publish {DATA_DIR}: {error}") from error
-        shutil.rmtree(backup, ignore_errors=True)
+        shutil.rmtree(BACKUP_DIR, ignore_errors=True)
 
 
 class RulesInstaller:
@@ -308,7 +309,7 @@ class RulesInstaller:
             for path in sorted(root.rglob("*.json"))
             if not path.name.endswith(MINIFIED_SUFFIX)
         }
-        info = InstalledData.read_json(root / RULES_FILE).get("info", {})
+        info = InstalledData.read_json(root / RULES_FILE).data.get("info", {})
         record = ReleaseRecord(
             name=name,
             baseline=str(info.get("meta", {}).get("baseline", "")),
@@ -370,9 +371,6 @@ class MarketplaceInstaller:
     def install(commit: str, root: Path, target: Path) -> SnapshotRecord:
         """Stage the product file, change log, and snapshot record.
 
-        These are the two files the Marketplace data dictionary names for
-        products and certification status changes.
-
         Args:
             commit: The snapshot's commit ID from stage().
             root: The unpacked snapshot directory from stage().
@@ -384,32 +382,17 @@ class MarketplaceInstaller:
         Raises:
             InstallationError: If a file cannot be read or the copy fails.
         """
-        copies = {PRODUCTS_FILE: root / PRODUCTS_FILE, CHANGELOG_FILE: root / CHANGELOG_FILE}
+        copies = {name: root / name for name in COLLECTIONS}
+        validator = SchemaValidator()
         record = SnapshotRecord(
             source_url=MARKETPLACE_URL,
             commit=commit,
-            products_exported=MarketplaceInstaller._exported(root / PRODUCTS_FILE),
-            changelog_exported=MarketplaceInstaller._exported(root / CHANGELOG_FILE),
+            products_exported=validator.marketplace(copies[PRODUCTS_FILE]).exported,
+            changelog_exported=validator.marketplace(copies[CHANGELOG_FILE]).exported,
             files=tuple(copies),
         )
         Installation.write(target, copies, SNAPSHOT_RECORD_FILE, asdict(record))
         return record
-
-    # Private because only install() records export times.
-    @staticmethod
-    def _exported(path: Path) -> str:
-        """Return the export timestamp a Marketplace file records in its metadata.
-
-        Args:
-            path: A Marketplace export file.
-
-        Returns:
-            metadata.export_timestamp, or an empty string when the file has none.
-
-        Raises:
-            InstallationError: If the file cannot be read as JSON.
-        """
-        return str(InstalledData.read_json(path).get("metadata", {}).get("export_timestamp", ""))
 
 
 class InstalledData:
@@ -417,21 +400,33 @@ class InstalledData:
 
     @staticmethod
     def present() -> bool:
-        """Return whether both installation records exist.
+        """Distinguish a new installation from an incomplete one.
+
+        Args:
+            None.
 
         Returns:
             True when the rules release and the Marketplace snapshot are installed.
 
         Raises:
-            Nothing.
+            InstallationError: If either record is missing from a populated directory.
+            OSError: If the installation directory cannot be read.
         """
-        return (RULES_DIR / RELEASE_RECORD_FILE).is_file() and (
-            MARKETPLACE_DIR / SNAPSHOT_RECORD_FILE
-        ).is_file()
+        if not DATA_DIR.exists() or not any(DATA_DIR.iterdir()):
+            if BACKUP_DIR.exists():
+                raise InstallationError("An update is incomplete. Check the backup before retrying.")
+            return False
+        for path in (RULES_DIR / RELEASE_RECORD_FILE, MARKETPLACE_DIR / SNAPSHOT_RECORD_FILE):
+            if not path.is_file():
+                raise InstallationError(f"Missing {path.name}. Run update --release NAME.")
+        return True
 
     @staticmethod
     def release() -> ReleaseRecord:
         """Return the installed rules release.
+
+        Args:
+            None.
 
         Returns:
             The release record update wrote.
@@ -439,7 +434,7 @@ class InstalledData:
         Raises:
             InstallationError: If the record is missing or malformed.
         """
-        data = InstalledData.read_json(RULES_DIR / RELEASE_RECORD_FILE)
+        data = InstalledData.read_json(RULES_DIR / RELEASE_RECORD_FILE).data
         try:
             return ReleaseRecord(**{**data, "files": tuple(data["files"])})
         except (KeyError, TypeError) as error:
@@ -449,46 +444,53 @@ class InstalledData:
     def snapshot() -> SnapshotRecord:
         """Return the installed Marketplace snapshot.
 
+        Args:
+            None.
+
         Returns:
             The snapshot record update wrote.
 
         Raises:
             InstallationError: If the record is missing or malformed.
         """
-        data = InstalledData.read_json(MARKETPLACE_DIR / SNAPSHOT_RECORD_FILE)
+        data = InstalledData.read_json(MARKETPLACE_DIR / SNAPSHOT_RECORD_FILE).data
         try:
             return SnapshotRecord(**{**data, "files": tuple(data["files"])})
         except (KeyError, TypeError) as error:
             raise InstallationError(f"Malformed {SNAPSHOT_RECORD_FILE}; run update") from error
 
     @staticmethod
-    def read_json(path: Path) -> dict:
+    def read_json(path: Path) -> JsonDocumentRecord:
         """Parse a JSON file that holds an object.
 
         Args:
             path: The file to read.
 
         Returns:
-            The parsed object.
+            The original text and the object parsed from it.
 
         Raises:
             InstallationError: If the file is missing, unreadable, or not a
                 JSON object. The original error is chained as the cause.
         """
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            text = path.read_text(encoding="utf-8")
+            data = json.loads(text)
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
             raise InstallationError(f"Cannot read {path}: {error}") from error
         if not isinstance(data, dict):
             raise InstallationError(f"{path} does not hold a JSON object")
-        return data
+        return JsonDocumentRecord(text, data)
 
 
 class SchemaValidator:
-    """Validate the rules against their JSON Schema (Draft 2020-12)."""
+    """Validate rules and Marketplace exports with JSON Schema Draft 2020-12."""
 
     def __init__(self) -> None:
         """Load the validator before attempting a download.
+
+        Args:
+            None.
 
         Returns:
             Nothing.
@@ -497,34 +499,40 @@ class SchemaValidator:
             MissingDependencyError: If jsonschema cannot supply the validator.
         """
         try:
-            from jsonschema import Draft202012Validator
+            from jsonschema import Draft202012Validator, exceptions
+            from referencing.exceptions import Unresolvable
         except ImportError as error:
             raise MissingDependencyError(
-                f"Cannot load jsonschema ({error}). Run python -m pip install jsonschema "
+                f"Cannot load jsonschema ({error}). Run python -m pip install 'jsonschema>=4.18' "
                 "in the skill's virtual environment."
             ) from error
         self._validator = Draft202012Validator
+        self._schema_errors = (exceptions.SchemaError, exceptions.UnknownType, Unresolvable)
 
-    def validate(self, rules_path: Path, schema_path: Path) -> None:
-        """Accept the rules, or raise the first schema violations.
+    def validate(self, rules_path: Path, schema_path: Path) -> str:
+        """Check the release schema before validating its consolidated rules.
 
         Args:
             rules_path: The consolidated rules file.
             schema_path: The schema shipped in the same release.
 
         Returns:
-            Nothing.
+            The text of the validated rules.
 
         Raises:
             SchemaError: If the rules violate the schema.
-            InstallationError: If either file cannot be read.
+            InstallationError: If either file is unreadable or the schema is malformed.
         """
         rules = InstalledData.read_json(rules_path)
-        schema = InstalledData.read_json(schema_path)
-        errors = sorted(
-            self._validator(schema).iter_errors(rules),
-            key=lambda error: [str(part) for part in error.path],
-        )
+        schema = InstalledData.read_json(schema_path).data
+        try:
+            self._validator.check_schema(schema)
+            errors = sorted(
+                self._validator(schema).iter_errors(rules.data),
+                key=lambda error: [str(part) for part in error.path],
+            )
+        except self._schema_errors as error:
+            raise InstallationError(f"Invalid {schema_path.name}. {error}") from error
         if errors:
             shown = "; ".join(
                 f"{'.'.join(str(part) for part in error.path) or '(root)'}: {error.message}"
@@ -532,6 +540,35 @@ class SchemaValidator:
             )
             noun = "violation" if len(errors) == 1 else "violations"
             raise SchemaError(f"{rules_path.name} has {len(errors)} schema {noun}: {shown}")
+        return rules.text
+
+    def marketplace(self, path: Path) -> MarketplaceExportRecord:
+        """Check that a Marketplace export includes its required list.
+
+        Args:
+            path: The product or change log file.
+
+        Returns:
+            The original document, export timestamp and collection.
+
+        Raises:
+            InstallationError: If the export is unreadable or malformed.
+        """
+        document = InstalledData.read_json(path)
+        key = COLLECTIONS[path.name]
+        data_schema = {
+            "type": "object", "required": [key], "properties": {key: {"type": "array"}}
+        }
+        if not self._validator(data_schema).is_valid(document.data.get("data")):
+            raise InstallationError(f"{path.name} must contain an array at data.{key}")
+        metadata = document.data.get("metadata", {})
+        if not isinstance(metadata, dict):
+            raise InstallationError(f"{path.name} metadata must be an object")
+        return MarketplaceExportRecord(
+            document.text,
+            str(metadata.get("export_timestamp", "")),
+            tuple(document.data["data"][key]),
+        )
 
 
 class TermMatcher:
@@ -633,26 +670,22 @@ class RulesSearch:
     """Find search terms in the installed FedRAMP Consolidated Rules."""
 
     @staticmethod
-    def search(terms: tuple[str, ...]) -> SectionRecord:
+    def search(terms: tuple[str, ...], text: str) -> SectionRecord:
         """Return every line that holds a term, grouped by the ID that contains it.
 
-        The rules file is read once. Each line keeps its line number and JSON
-        path, and each group keeps the stable ID that FedRAMP's AGENTS.md
-        asks every finding to cite. Groups that hit more terms come first.
+        Keep line numbers, JSON paths and stable IDs for citations.
+        Groups that hit more terms come first.
 
         Args:
             terms: The search terms.
+            text: The validated rules from this command's installation.
 
         Returns:
             The total number of matching lines and the matches.
 
         Raises:
-            InstallationError: If the rules file cannot be read.
+            Nothing.
         """
-        try:
-            text = (RULES_DIR / RULES_FILE).read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as error:
-            raise InstallationError(f"Cannot read {RULES_FILE}: {error}") from error
         matcher = TermMatcher(terms, text)
         lines = text.split("\n")
         paths = RulesSearch._line_paths(text)
@@ -792,7 +825,10 @@ class MarketplaceSearch:
     """Find search terms in the installed FedRAMP Marketplace offerings."""
 
     @staticmethod
-    def search(terms: tuple[str, ...]) -> SectionRecord:
+    def search(
+        terms: tuple[str, ...], products: MarketplaceExportRecord,
+        changelog: MarketplaceExportRecord,
+    ) -> SectionRecord:
         """Return every offering whose listing holds a term, with its certification status.
 
         Searched fields: business categories, service and provider names,
@@ -801,17 +837,17 @@ class MarketplaceSearch:
 
         Args:
             terms: The search terms.
+            products: The validated product export for the snapshot.
+            changelog: The validated status changes for the same snapshot.
 
         Returns:
             The number of matching offerings and the offerings.
 
         Raises:
-            InstallationError: If the product file or change log cannot be read.
+            Nothing.
         """
-        products = InstalledData.read_json(MARKETPLACE_DIR / PRODUCTS_FILE).get("data", {})
-        changelog = InstalledData.read_json(MARKETPLACE_DIR / CHANGELOG_FILE).get("data", {})
-        packages = [p for p in products.get("frc-cso-pkg", []) if isinstance(p, dict)]
-        history = MarketplaceSearch._status_history(changelog.get("certprocessstatuschangelog", []))
+        packages = [p for p in products.rows if isinstance(p, dict)]
+        history = MarketplaceSearch._status_history(changelog.rows)
         fields = [MarketplaceSearch._fields(package) for package in packages]
         corpus = " ".join(
             text for listing in fields for values in listing.values() for text in values
@@ -878,7 +914,7 @@ class MarketplaceSearch:
 
     # Private because the change log layout is an internal detail of search().
     @staticmethod
-    def _status_history(rows: list) -> dict[str, tuple[StatusChangeRecord, ...]]:
+    def _status_history(rows: tuple) -> dict[str, tuple[StatusChangeRecord, ...]]:
         """Return each product's status changes, oldest first.
 
         Args:

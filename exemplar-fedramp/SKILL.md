@@ -16,14 +16,14 @@ Run commands from the directory containing this file. For a named release or cur
 
 ### 1.1 Python
 
-Use Python 3.10 or later. The command-line interface (CLI) uses `jsonschema` to validate the consolidated rules against the release's Draft 2020-12 schema. Reusing this validator avoids implementing the schema standard locally ([Exemplar Python §3.4.1](https://github.com/andmigque/exemplar-python/blob/main/SPEC.md#34-development)). If the package is missing, the CLI exits with status 6.
+Use Python 3.10 or later. The command-line interface (CLI) uses `jsonschema` to validate the rules, their Draft 2020-12 schema and the required Marketplace collections. Version 4.18 and later install `referencing`, which lets the CLI identify unresolved schema references. Reusing these packages avoids implementing schema validation and reference resolution locally ([Exemplar Python §3.4.1](https://github.com/andmigque/exemplar-python/blob/main/SPEC.md#34-development)). If either package is missing, the CLI exits with status 6.
 
 On Linux, run these commands once.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install jsonschema
+python -m pip install "jsonschema>=4.18"
 ```
 
 On Windows, run these commands in PowerShell.
@@ -31,7 +31,7 @@ On Windows, run these commands in PowerShell.
 ```powershell
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install jsonschema
+python -m pip install "jsonschema>=4.18"
 ```
 
 In later sessions, repeat the activation command for your platform. To check the installation, run `python -m unittest` and `python scripts/fedramp_cli.py --help`.
@@ -39,6 +39,8 @@ In later sessions, repeat the activation command for your platform. To check the
 ### 1.2 Existing installations
 
 Older checkouts used `config/fedramp/` inside the skill folder. To retain an existing installation, move that directory to `data/fedramp/` before the first search. If the destination already exists, keep both copies separate and choose which release to use. Move any remaining legacy configuration outside the skill folder and remove the old `config/` directory once empty.
+
+If an existing installation is missing a release or snapshot record, search exits with status 5 and leaves the files in place. Run `python scripts/fedramp_cli.py update --release NAME` with the release you want to restore.
 
 ## 2. Scripts
 
@@ -53,6 +55,8 @@ python scripts/fedramp_cli.py search "AI" "Artificial Intelligence" "20x"
 One search covers the rules and the Marketplace and prints one JSON object with a `rules` section and a `marketplace` section. A result matches when any term appears in it, and results that hold more terms come first. Later searches use the installed files until you run `update`.
 
 Terms are plain text. Search ignores case, punctuation, and extra spaces. It matches whole words and accepts close spellings for words with five or more letters. `AI` matches "(AI)" and skips "maintain". The spelling `inteligence` matches "Intelligence". You can also separate terms with commas, as in `search "AI,20x"`.
+
+Search skips terms with no letters or numbers. If no terms remain, the CLI exits with status 2 before downloading anything.
 
 ### 2.2 Update
 
@@ -102,7 +106,9 @@ FedRAMP rules change over time. An answer is correct for one release, so `releas
 
 ### 3.2 Validated before use
 
-Every run validates the consolidated rules against the JSON Schema shipped in the same release, as FedRAMP's AGENTS.md requires. Rules that fail stop the run with exit 7.
+Every run validates the consolidated rules against the JSON Schema shipped in the same release, as FedRAMP's AGENTS.md requires. A broken schema or missing Marketplace collection stops the run with exit 5. Rules that violate a valid schema stop the run with exit 7.
+
+Search and show use the documents read and validated together. If an update replaces the installation during those reads, wait for the update to finish and retry the command.
 
 ### 3.3 Every match is reported
 

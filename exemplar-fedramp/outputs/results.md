@@ -5,10 +5,10 @@
 | Exit | `status` | Meaning |
 |------|----------|---------|
 | 0 | `ok` | Searched, updated, or shown |
-| 2 | — | Invalid arguments, or no search term; usage on standard error, no JSON |
+| 2 | — | Invalid arguments or no term containing a letter or number. Usage goes to standard error with no JSON |
 | 4 | `rejected` | FedRAMP published no rules release with that name; nothing changed |
-| 5 | `failed` | Download, archive, or installed data error; the previous installation stays |
-| 6 | `failed` | jsonschema is not installed; run SKILL.md section 1.1 |
+| 5 | `failed` | Download, archive or data error, including a broken schema or a changed installation during a read |
+| 6 | `failed` | Missing `jsonschema` or `referencing`. Follow SKILL.md section 1.1 |
 | 7 | `invalid` | The rules fail their schema; nothing quoted |
 
 For exits 4 through 7, the CLI returns JSON with an `error` field and writes the message to standard error. On exit 0, `show` prints the requested document. On an empty installation, `show` exits with status 5 and leaves the directory unchanged.
@@ -40,7 +40,7 @@ Offerings that hold more terms come first.
 
 ### 2.4 Order
 
-Fields appear as the run reaches them. A run that stops early carries everything read before it stopped.
+Fields appear as the run reaches them. If the installation changes during a read, the CLI discards the mixed metadata and asks you to retry.
 
 ## 3. Examples
 
@@ -194,6 +194,6 @@ A failed download names the URL and the reason, such as `"error": "Cannot downlo
 ```json
 {
   "status": "failed",
-  "error": "Cannot load jsonschema (No module named 'jsonschema'). Run python -m pip install jsonschema in the skill's virtual environment."
+  "error": "Cannot load jsonschema (No module named 'jsonschema'). Run python -m pip install 'jsonschema>=4.18' in the skill's virtual environment."
 }
 ```
