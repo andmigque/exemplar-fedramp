@@ -6,6 +6,23 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
+class JsonDocumentRecord:
+    """An original JSON document and its parsed object."""
+
+    text: str
+    data: dict
+
+
+@dataclass(frozen=True)
+class MarketplaceExportRecord:
+    """A validated product or change log export with its original text."""
+
+    text: str
+    exported: str
+    rows: tuple
+
+
+@dataclass(frozen=True)
 class ReleaseRecord:
     """The installed FedRAMP Consolidated Rules release.
 
