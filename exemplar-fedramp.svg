@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 184" width="960" height="184" role="img" aria-labelledby="title">
+  <title id="title">Exemplar FedRAMP — Consolidated Rules and Marketplace search</title>
+  <rect width="960" height="184" rx="18" fill="#102744"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#f4f9ff" stroke-width="5" d="M56 41h62l21 21v20M56 41v102h44M117 42v22h21M73 78h30M73 96h16"/>
+    <g stroke="#61e0cc" stroke-width="7">
+      <circle cx="125" cy="113" r="24"/>
+      <path d="m143 131 18 18"/>
+    </g>
+  </g>
+  <g font-family="DejaVu Sans, sans-serif">
+    <text x="201" y="91" font-size="56" font-weight="700" fill="#fff">Exemplar FedRAMP</text>
+    <text x="204" y="134" font-size="26" fill="#94eddf">Consolidated Rules and Marketplace search</text>
+  </g>
+</svg>
