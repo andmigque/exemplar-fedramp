@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="exemplar-banner.jpg" alt="Exemplar Python" width="480">
+  <img src="exemplar-logo.svg" alt="Exemplar Python" height=“150” width="150">
 </p>
 
 # Exemplar FedRAMP
